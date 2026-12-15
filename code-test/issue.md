@@ -2,7 +2,7 @@
 
 - **Venue:** GitHub issue on https://github.com/antonior92/automatic-ecg-diagnosis (new issue)
 - **Title:** Lead order of ecg_tracings.hdf5: README and Zenodo list aVR, aVL, aVF, the file holds aVL, aVF, aVR
-- **Status:** DRAFT, not posted
+- **Status:** posted 2026-12-15, https://github.com/antonior92/automatic-ecg-diagnosis/issues/38
 - **Existing issue check (read-only, 2026-12-15):** `gh issue list -R antonior92/automatic-ecg-diagnosis --search lead --state all` plus searches for `aVR`, `aVL`, `order`, `channel` found no issue on this mismatch. Related, closed: #3 ("Database format", the maintainer's reply there already gives the order `DI, DII, DIII, AVL, AVF, AVR, ...`) and #10 ("Contradicting input description in Readme", about units only). Mention #3 in the body. Re-run the search before posting.
 
 ---
