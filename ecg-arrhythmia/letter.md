@@ -1,9 +1,8 @@
-# Draft: ecg-arrhythmia (PhysioNet) label and file issues
+# Labels and recording errors in ecg-arrhythmia 1.0.0
 
-- **Venue:** PhysioNet project page, "Corresponding Author" field: https://physionet.org/content/ecg-arrhythmia/1.0.0/ (project authors Jianwei Zheng, Hangyuan Guo, Huimin Chu). The page shows "You must be logged in to view the contact information", so the author address is only visible with a (free) PhysioNet account. Fallback if there is no reply: contact@physionet.org (the only address on the project and about pages), citing DOI 10.13026/wgex-er52.
-- **Title:** ecg-arrhythmia 1.0.0: atrial fibrillation coded as flutter in the Ningbo part, plus four file-level issues
-- **Status:** sent 2026-12-15 by email to H. Guo and H. Chu (corresponding addresses from their 2020 papers), cc contact@physionet.org; the email linked here for lists, script and figures
-- **Not checked:** the Challenge 2020/2021 copies of this data are not available locally (data/raw/challenge-partial/chapman_shaoxing is empty). The Challenge's own `dx_mapping_scored.csv` (local copy, columns for the Chapman-Shaoxing and Ningbo sets) gives the same AF/AFL/LBBB counts as below: AF 1780 and 0, AFL 445 and 7615, LBBB 205 and 35. The project page says the format "is designed to keep consistency with other databases used for the PhysioNet/Computing in Cardiology Challenge 2021", so the same issues probably carry into Challenge 2021 training data; I did not verify that.
+Sent to H. Guo and H. Chu on 15 December 2026, with a copy to PhysioNet. The [check](check.py) uses the [PhysioNet release](https://physionet.org/content/ecg-arrhythmia/1.0.0/).
+
+The Challenge 2021 mapping file lists the same AF, AFL and LBBB counts for each site. I did not check the recordings in the Challenge releases.
 
 ---
 
