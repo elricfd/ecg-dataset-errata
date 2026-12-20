@@ -1,17 +1,17 @@
-# usage: python codetest_lead_check.py path/to/ecg_tracings.hdf5
+# python code-test/lead_check.py path/to/ecg_tracings.hdf5
 import sys, itertools, numpy as np, h5py
-x = np.asarray(h5py.File(sys.argv[1], "r")["tracings"], dtype=np.float64)  # (827, 4096, 12)
+x = np.asarray(h5py.File(sys.argv[1], "r")["tracings"], dtype=np.float64)  # records, samples, leads (827, 4096, 12)
 I, II = x[..., 0], x[..., 1]
-ref = {"aVR": -(I + II) / 2, "aVL": I - II / 2, "aVF": II - I / 2}  # Goldberger relations from I and II only
-cols = {"documented": ["aVR", "aVL", "aVF"], "in_zip_readme": ["aVL", "aVF", "aVR"]}  # role of file columns 3, 4, 5
-def err(r, c, role):  # mean abs error relative to mean abs reference, zero padding is identical in both so it cancels
+ref = {"aVR": -(I + II) / 2, "aVL": I - II / 2, "aVF": II - I / 2}  # Goldberger relations depend only on leads I and II
+cols = {"documented": ["aVR", "aVL", "aVF"], "in_zip_readme": ["aVL", "aVF", "aVR"]}
+def err(r, c, role):  # shared zero padding contributes to neither sum
     return np.abs(x[r, :, c] - ref[role][r]).sum() / np.abs(ref[role][r]).sum()
 def total(r, roles):
     return np.mean([err(r, c, role) for c, role in zip((3, 4, 5), roles)])
 perms = list(itertools.permutations(["aVR", "aVL", "aVF"]))
 E = np.array([[total(r, p) for p in perms] for r in range(len(x))])
 best = E.argmin(1)
-TH = 0.5  # a record "fits" a lead order when mean relative error over the 3 limb leads is below TH
+TH = 0.5  # threshold on mean relative error across three augmented leads
 fits = E < TH
 ok_doc = fits[:, perms.index(tuple(cols["documented"]))]
 ok_zip = fits[:, perms.index(tuple(cols["in_zip_readme"]))]

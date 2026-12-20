@@ -1,12 +1,12 @@
-# usage: python ecg_arrhythmia_check.py path/to/ecg-arrhythmia-1.0.0   (needs numpy, scipy; about 5 GB read)
+# python ecg-arrhythmia/check.py path/to/ecg-arrhythmia-1.0.0  (NumPy, SciPy, about 5 GB read)
 import sys, os, re, glob, hashlib, collections
 import numpy as np
 from scipy.io import loadmat
 root = sys.argv[1]
-SHAOXING_LAST = 10646  # records JS00001..JS10646 are the Shaoxing part, JS10647.. the Ningbo part
+SHAOXING_LAST = 10646  # last Shaoxing ID, Ningbo starts at JS10647
 AF, AFL, LBBB = "164889003", "164890007", "164909002"
 
-rows = {}  # id -> dict(first line, dx codes, sha256, n invalid samples)
+rows = {}
 for hea in sorted(glob.glob(f"{root}/WFDBRecords/*/*/*.hea")):
     rid = os.path.basename(hea)[:-4]
     lines = open(hea).read().splitlines()
@@ -14,7 +14,7 @@ for hea in sorted(glob.glob(f"{root}/WFDBRecords/*/*/*.hea")):
     mat = hea[:-4] + ".mat"
     sha = hashlib.sha256(open(mat, "rb").read()).hexdigest()
     val = loadmat(mat)["val"]
-    # wfdb reads digital value -32768 as NaN in p_signal (invalid sample marker)
+    # WFDB decodes −32768 as NaN in p_signal
     rows[rid] = dict(first=lines[0], dx=dx, sha=sha, nan=int((val == -32768).sum()))
 
 part = lambda r: "Shaoxing" if int(r[2:]) <= SHAOXING_LAST else "Ningbo"
@@ -34,7 +34,7 @@ for g in cross:
 print("  of which Shaoxing member AF and Ningbo member AFL:",
       sum(any(part(r) == "Shaoxing" and AF in rows[r]["dx"] for r in g) and any(part(r) == "Ningbo" and AFL in rows[r]["dx"] for r in g) for g in cross))
 
-# a valid record line is "name nsig fs nsamples [basedate basetime]"
+# expected WFDB record line: name nsig fs nsamples [basedate basetime]
 bad = [r for r, d in rows.items() if d["first"].split()[0] != r or len(d["first"].split()) not in (4, 6) or not d["first"].split()[3].isdigit()]
 print("malformed first header line:", len(bad))
 for r in bad: print(" ", r, repr(rows[r]["first"]))
