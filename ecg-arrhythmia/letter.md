@@ -1,17 +1,12 @@
 # Labels and recording errors in ecg-arrhythmia 1.0.0
 
-Sent to H. Guo and H. Chu on 15 December 2026, with a copy to PhysioNet. The [check](check.py) uses the [PhysioNet release](https://physionet.org/content/ecg-arrhythmia/1.0.0/).
+I reported these findings to H. Guo and H. Chu on 15 December 2026 and copied PhysioNet. The [download](https://physionet.org/content/ecg-arrhythmia/1.0.0/) contains 45,152 records. Following the 10,646-patient figshare release, the check assigns JS00001 through JS10646 to Shaoxing (10,247 present) and IDs from JS10647 onwards to Ningbo (34,905).
 
-The Challenge 2021 mapping file lists the same AF, AFL and LBBB counts for each site. I did not check the recordings in the Challenge releases.
+The Challenge 2021 mapping file gives the same AF, AFL and LBBB counts. I did not check recordings from the Challenge releases.
 
----
+## Discordant diagnoses
 
-Dear Dr. Zheng, Dr. Guo and Dr. Chu,
-
-Thank you for publishing this database. While using it for cross-dataset evaluation I found the points below in ecg-arrhythmia 1.0.0. All counts come from the script at the end, run on the unmodified download (45,152 records). "Shaoxing" means records JS00001 to JS10646 (10,247 present), "Ningbo" means JS10647 onwards (34,905), following the 10,646-patient figshare release described on the project page. Please correct me where I misread the data.
-
-**1. Atrial fibrillation appears to be coded as atrial flutter in the Ningbo part.**
-The Ningbo part has 0 records with SNOMED code 164889003 (atrial fibrillation) and 7,615 with 164890007 (atrial flutter). The Shaoxing part has 1,780 and 445. Byte-identical recordings (same SHA-256 of the .mat file) that appear in both parts are coded AF in Shaoxing and AFL in Ningbo. Pairs (Shaoxing id, Ningbo id), 12 of them:
+Shaoxing has 1,780 records coded as atrial fibrillation (AF, 164889003) and 445 as atrial flutter (AFL, 164890007). Ningbo has no AF codes and 7,615 AFL codes. The [counts by site](af_afl_counts.png) include twelve pairs with identical waveform files but different diagnoses. Each line gives the Shaoxing ID (AF) followed by the Ningbo ID (AFL).
 
 ```
 JS00321 JS16520
@@ -28,9 +23,10 @@ JS07992 JS13501
 JS08448 JS17631
 ```
 
-One more shared recording, JS07755 / JS19963, is coded AFL in both. In `ConditionNames_SNOMED-CT.csv` the acronym `AF` is mapped to "Atrial Flutter" (164890007) and `AFIB` to "Atrial Fibrillation" (164889003). My guess, not verified, is that the Ningbo export used the acronym AF for fibrillation and it was then mapped as flutter. If so, the Ningbo AFL codes would mostly be AF. Could you confirm which is correct?
+JS07755 and JS19963 share a waveform and both carry AFL. The mapping file assigns `AF` to flutter and `AFIB` to fibrillation. If the Ningbo export used `AF` for fibrillation, the conversion could explain the discrepancy. The recordings alone cannot establish how the export handled these abbreviations. See [JS00321 and JS16520](identical_pair_JS00321_JS16520.png).
 
-**2. One SNOMED code for three conditions.**
+## Three diagnoses share a code
+
 `ConditionNames_SNOMED-CT.csv` maps three acronyms to 164909002:
 
 ```
@@ -39,12 +35,14 @@ LBBBB,left back bundle branch block,164909002
 LFBBB,left front bundle branch block,164909002
 ```
 
-so left bundle branch block and the left posterior ("back") and left anterior ("front") fascicular blocks cannot be told apart in the headers (205 Shaoxing and 35 Ningbo records carry the code). The project page also names the file `ConditionNames_SNOMED-CT.xlsx`; the download contains a `.csv`.
+The headers cannot distinguish left bundle branch block from left posterior or left anterior fascicular block. The code occurs in 205 Shaoxing and 35 Ningbo records. The project page names an Excel file, but the download supplies CSV.
 
-**3. 87 byte-identical duplicate recordings.**
-87 .mat files are exact copies of another .mat file (87 groups of two): 71 pairs span Shaoxing and Ningbo, 16 lie within one part. Find them with the SHA-256 of the .mat files (script below). This matters for train/test splits, since the copies sit under different ids and may land on different sides.
+## Duplicate waveforms
 
-**4. Two malformed header lines.**
+SHA-256 hashes of the `.mat` files identified 87 identical pairs. Of these, 71 span the two sites and 16 occur within a site. Splitting by record ID can put the same signal in both training and test sets.
+
+## Malformed headers
+
 In JS01052.hea and JS23074.hea the record line and the first signal line are merged (the newline is missing), and JS23074 has lost its first character. First lines, as stored:
 
 ```
@@ -52,64 +50,23 @@ JS01052 12 500 500000/mV 16 0 15 31255 0 I
 S23074 12 500 5000 JS23074.mat 16+24 1000/mV 16 0 54 12431 0 I
 ```
 
-Expected, as in all other headers: `JS01052 12 500 5000` then `JS01052.mat 16+24 1000/mV 16 0 15 31255 0 I` on the next line. `wfdb.rdrecord` (python wfdb, version in the repo venv) raises `IndexError: list index out of range` on both records, so my loader skips them.
+JS01052 should start with `JS01052 12 500 5000` followed on a separate line by `JS01052.mat 16+24 1000/mV 16 0 15 31255 0 I`. Python’s `wfdb.rdrecord` raised `IndexError: list index out of range` on both records. The loader skips them.
 
-**5. 97 records contain invalid samples.**
+## Invalid samples
+
 97 .mat files contain the value -32768, which WFDB reads as an invalid sample (NaN in `p_signal`). All 97 are in the Ningbo part:
 
 ```
 JS10765 JS10767 JS10890 JS10951 JS11887 JS11897 JS11956 JS12751 JS13181 JS14161 JS14343 JS14627 JS14659 JS15624 JS16169 JS16222 JS16813 JS19309 JS19708 JS20330 JS20656 JS21144 JS21617 JS21668 JS21701 JS21853 JS21881 JS23116 JS23450 JS23482 JS23588 JS23786 JS23950 JS24016 JS25106 JS25322 JS25458 JS26009 JS26130 JS26145 JS26245 JS26605 JS26793 JS26843 JS26977 JS27034 JS27170 JS27271 JS27278 JS27407 JS27460 JS27835 JS27985 JS28075 JS28648 JS28757 JS33280 JS34479 JS34509 JS34788 JS34868 JS34879 JS35050 JS35065 JS35192 JS35654 JS35727 JS36015 JS36018 JS36189 JS36244 JS36568 JS36731 JS37105 JS37173 JS37176 JS37439 JS37592 JS37609 JS37781 JS38231 JS38252 JS41844 JS41908 JS41935 JS42026 JS42330 JS42400 JS42415 JS42614 JS42631 JS42676 JS43330 JS43400 JS43569 JS43710 JS44571
 ```
 
-Reproduction (python with numpy and scipy; run as `python check.py path/to/ecg-arrhythmia-1.0.0`; about 20 seconds on an SSD):
+## Reproduce the counts
 
-```python
-# usage: python ecg_arrhythmia_check.py path/to/ecg-arrhythmia-1.0.0   (needs numpy, scipy; about 5 GB read)
-import sys, os, re, glob, hashlib, collections
-import numpy as np
-from scipy.io import loadmat
-root = sys.argv[1]
-SHAOXING_LAST = 10646  # records JS00001..JS10646 are the Shaoxing part, JS10647.. the Ningbo part
-AF, AFL, LBBB = "164889003", "164890007", "164909002"
+Run [check.py](check.py) from the repository root with NumPy and SciPy installed. It reads about 5 GB and prints all cross-site pairs. The excerpt below omits the individual IDs.
 
-rows = {}  # id -> dict(first line, dx codes, sha256, n invalid samples)
-for hea in sorted(glob.glob(f"{root}/WFDBRecords/*/*/*.hea")):
-    rid = os.path.basename(hea)[:-4]
-    lines = open(hea).read().splitlines()
-    dx = next((l.split(":", 1)[1].replace(" ", "").split(",") for l in lines if l.startswith("#Dx")), [])
-    mat = hea[:-4] + ".mat"
-    sha = hashlib.sha256(open(mat, "rb").read()).hexdigest()
-    val = loadmat(mat)["val"]
-    # wfdb reads digital value -32768 as NaN in p_signal (invalid sample marker)
-    rows[rid] = dict(first=lines[0], dx=dx, sha=sha, nan=int((val == -32768).sum()))
-
-part = lambda r: "Shaoxing" if int(r[2:]) <= SHAOXING_LAST else "Ningbo"
-print("records:", len(rows), {p: sum(part(r) == p for r in rows) for p in ("Shaoxing", "Ningbo")})
-for p in ("Shaoxing", "Ningbo"):
-    c = collections.Counter(code for r, d in rows.items() if part(r) == p for code in set(d["dx"]))
-    print(f"{p}: AF {c[AF]}, AFL {c[AFL]}, records with {LBBB} {c[LBBB]}")
-
-groups = collections.defaultdict(list)
-for r, d in rows.items(): groups[d["sha"]].append(r)
-dups = [sorted(g) for g in groups.values() if len(g) > 1]
-print("duplicate groups:", len(dups), "extra copies (records beyond the first of each group):", sum(len(g) - 1 for g in dups))
-cross = [g for g in dups if {part(r) for r in g} == {"Shaoxing", "Ningbo"}]
-print("groups present in both parts:", len(cross), "; within one part:", len(dups) - len(cross))
-for g in cross:
-    print(" ", " ".join(f"{r}[{part(r)[0]}:{'AF' if AF in rows[r]['dx'] else ''}{'AFL' if AFL in rows[r]['dx'] else ''}]" for r in g))
-print("  of which Shaoxing member AF and Ningbo member AFL:",
-      sum(any(part(r) == "Shaoxing" and AF in rows[r]["dx"] for r in g) and any(part(r) == "Ningbo" and AFL in rows[r]["dx"] for r in g) for g in cross))
-
-# a valid record line is "name nsig fs nsamples [basedate basetime]"
-bad = [r for r, d in rows.items() if d["first"].split()[0] != r or len(d["first"].split()) not in (4, 6) or not d["first"].split()[3].isdigit()]
-print("malformed first header line:", len(bad))
-for r in bad: print(" ", r, repr(rows[r]["first"]))
-nan = sorted(r for r, d in rows.items() if d["nan"])
-print("records with invalid (NaN) samples:", len(nan), "parts:", collections.Counter(part(r) for r in nan))
-print(" ", " ".join(nan))
+```sh
+python ecg-arrhythmia/check.py path/to/ecg-arrhythmia-1.0.0
 ```
-
-Output on my copy (cross-part pair list shortened, the full list prints at the end of "groups present in both parts"):
 
 ```
 records: 45152 {'Shaoxing': 10247, 'Ningbo': 34905}
@@ -121,5 +78,3 @@ groups present in both parts: 71 ; within one part: 16
 malformed first header line: 2
 records with invalid (NaN) samples: 97 parts: Counter({'Ningbo': 97})
 ```
-
-Thank you for your time. Corrections to the labels or files, or a note in the release notes, would help everyone using the data.

@@ -1,74 +1,30 @@
 # Lead order in CODE-test
 
-Posted on 15 December 2026 as [antonior92/automatic-ecg-diagnosis#38](https://github.com/antonior92/automatic-ecg-diagnosis/issues/38). The [standalone check](lead_check.py) runs on the HDF5 file in the Zenodo archive.
+[Issue #38](https://github.com/antonior92/automatic-ecg-diagnosis/issues/38) reported the discrepancy on 15 December 2026. The [Zenodo description](https://doi.org/10.5281/zenodo.3765780) (v1.0.3) and the GitHub README on master listed aVR, aVL, aVF. The README in `data.zip` and [issue #3](https://github.com/antonior92/automatic-ecg-diagnosis/issues/3) listed aVL, aVF, aVR.
 
----
+The sum of the three augmented leads is zero in any order. To distinguish the six permutations, the [check](lead_check.py) predicts each signal from leads I and II.
 
-Hi, and thank you for releasing CODE-test.
+| Lead | Expected signal |
+|---|---|
+| aVR | −(I + II)/2 |
+| aVL | I − II/2 |
+| aVF | II − I/2 |
 
-The documented lead order of `ecg_tracings.hdf5` differs between sources.
+For each recording, the script divides the mean absolute error by the mean absolute predicted amplitude for each lead, then averages the three ratios. A permutation fits if its error is below 0.5. More than one permutation can fit.
 
-**Zenodo description** (record 3765780, v1.0.3, https://doi.org/10.5281/zenodo.3765780):
+The archive order had the lowest error in 791 of 827 recordings. Its median error was 0.029, compared with 1.797 for the order on Zenodo. None of the six permutations fit the remaining 36 recordings. Their zero-based indices appear below.
 
-> the third dimension to the 12 different leads of the ECG exams in the following order: `{DI, DII, DIII, AVR, AVL, AVF, V1, V2, V3, V4, V5, V6}`.
+For standard lead order, use `x[..., [0, 1, 2, 5, 3, 4, 6, 7, 8, 9, 10, 11]]` on the original tracings.
 
-**GitHub README** of this repository (master):
+## Reproduce the check
 
-> The leads are ordered in the following order: `{DI, DII, DIII, AVR, AVL, AVF, V1, V2, V3, V4, V5, V6}`.
+Extract `data.zip` and run the script from the repository root with NumPy and h5py installed.
 
-**README.md inside data.zip** (Zenodo download, quoted from a local copy):
-
-> the third dimension to the 12 different leads of the ECG exams in the following order: `{DI, DII, DIII, AVL, AVF, AVR, V1, V2, V3, V4, V5, V6}`.
-
-Issue #3 also gives `{DI, DII, DIII, AVL, AVF, AVR, V1, ...}`.
-
-**Check against the data.** With I and II taken as given, the augmented leads follow from aVR = -(I+II)/2, aVL = I - II/2, aVF = II - I/2. This holds in any lead order, unlike aVR + aVL + aVF = 0, which is symmetric in the three and cannot tell the orders apart. The script below compares file columns 3, 4, 5 with these reference signals for all 6 role assignments (mean absolute error divided by mean absolute reference, averaged over the three leads; a record "fits" an order below 0.5).
-
-Result on the 827 records of `ecg_tracings.hdf5` (output of the script, pasted below):
-
-- order aVR, aVL, aVF (Zenodo, GitHub README): fits 0 of 827 records, median relative error 1.80
-- order aVL, aVF, aVR (readme in data.zip): fits 791 of 827 records, median relative error 0.029
-- 36 records fit no assignment of the three columns (indices below); this looks like a property of those recordings and is only a side note
-
-So the file appears to follow the readme in data.zip, and the Zenodo description and GitHub README would need the order `DI, DII, DIII, AVL, AVF, AVR, V1..V6`. Anyone feeding the file to a model expecting standard order needs to move columns 3, 4, 5 to 5, 3, 4 (that is `x[..., [0, 1, 2, 5, 3, 4, 6, 7, 8, 9, 10, 11]]`). I may have misread something, so a check on your side would be welcome.
-
-Reproduce (any machine with numpy and h5py, unzip `data.zip` from Zenodo first; runs in a few seconds):
-
-```python
-# usage: python codetest_lead_check.py path/to/ecg_tracings.hdf5
-import sys, itertools, numpy as np, h5py
-x = np.asarray(h5py.File(sys.argv[1], "r")["tracings"], dtype=np.float64)  # (827, 4096, 12)
-I, II = x[..., 0], x[..., 1]
-ref = {"aVR": -(I + II) / 2, "aVL": I - II / 2, "aVF": II - I / 2}  # Goldberger relations from I and II only
-cols = {"documented": ["aVR", "aVL", "aVF"], "in_zip_readme": ["aVL", "aVF", "aVR"]}  # role of file columns 3, 4, 5
-def err(r, c, role):  # mean abs error relative to mean abs reference, zero padding is identical in both so it cancels
-    return np.abs(x[r, :, c] - ref[role][r]).sum() / np.abs(ref[role][r]).sum()
-def total(r, roles):
-    return np.mean([err(r, c, role) for c, role in zip((3, 4, 5), roles)])
-perms = list(itertools.permutations(["aVR", "aVL", "aVF"]))
-E = np.array([[total(r, p) for p in perms] for r in range(len(x))])
-best = E.argmin(1)
-TH = 0.5  # a record "fits" a lead order when mean relative error over the 3 limb leads is below TH
-fits = E < TH
-ok_doc = fits[:, perms.index(tuple(cols["documented"]))]
-ok_zip = fits[:, perms.index(tuple(cols["in_zip_readme"]))]
-print("records:", len(x))
-print("fit documented order (aVR,aVL,aVF):", ok_doc.sum())
-print("fit in-zip readme order (aVL,aVF,aVR):", ok_zip.sum())
-for p, f in zip(perms, fits.T): print("fit", p, f.sum())
-none = np.flatnonzero(~fits.any(1))
-print("fit no permutation:", len(none), none.tolist())
-print("median error, documented:", np.median(E[:, perms.index(tuple(cols["documented"]))]).round(3),
-      "in-zip:", np.median(E[:, perms.index(tuple(cols["in_zip_readme"]))]).round(3))
-print("--- threshold sweep / argmin")
-for th in (0.1, 0.2, 0.3, 0.5, 1.0):
-    f = E < th; print(th, "in-zip fit", f[:, perms.index(("aVL","aVF","aVR"))].sum(), "none", (~f.any(1)).sum())
-import collections
-print("argmin:", {p: int((best == i).sum()) for i, p in enumerate(perms)})
-print("in-zip is argmin:", int((best == perms.index(("aVL","aVF","aVR"))).sum()), "documented is argmin:", int((best == perms.index(("aVR","aVL","aVF"))).sum()))
+```sh
+python code-test/lead_check.py path/to/ecg_tracings.hdf5
 ```
 
-Output on my copy:
+## Results
 
 ```
 records: 827
@@ -91,5 +47,3 @@ median error, documented: 1.797 in-zip: 0.029
 argmin: {('aVR', 'aVL', 'aVF'): 16, ('aVR', 'aVF', 'aVL'): 11, ('aVL', 'aVR', 'aVF'): 4, ('aVL', 'aVF', 'aVR'): 791, ('aVF', 'aVR', 'aVL'): 4, ('aVF', 'aVL', 'aVR'): 1}
 in-zip is argmin: 791 documented is argmin: 16
 ```
-
-Thanks again for the dataset.
